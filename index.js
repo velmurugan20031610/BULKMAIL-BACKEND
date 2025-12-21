@@ -1,9 +1,8 @@
 require("dotenv").config();
-
 const express = require("express");
 const cors = require("cors");
-const nodemailer = require("nodemailer");
 const mongoose = require("mongoose");
+const axios = require("axios");
 
 const app = express();
 app.use(cors());
@@ -14,8 +13,8 @@ app.use(express.json());
 ================================ */
 mongoose
   .connect(process.env.MONGO_URL)
-  .then(() => console.log("MongoDB Atlas Connected ✅"))
-  .catch(err => console.error("MongoDB Error ❌", err));
+  .then(() => console.log("MongoDB Connected ✅"))
+  .catch(err => console.log("MongoDB Error ❌", err));
 
 /* ===============================
    Schema
@@ -26,53 +25,34 @@ const mailSchema = new mongoose.Schema({
   status: String,
   date: { type: Date, default: Date.now }
 });
-
 const Mail = mongoose.model("Mail", mailSchema);
 
 /* ===============================
-   Brevo SMTP (RENDER FIXED)
-================================ */
-const transporter = nodemailer.createTransport({
-  host: "smtp-relay.brevo.com",
-  port: 587,
-  secure: false,
-  requireTLS: true,
-  auth: {
-    user: process.env.BREVO_USER, // example: 9e8657001@smtp-brevo.com
-    pass: process.env.BREVO_PASS  // SMTP KEY (not API key)
-  },
-  connectionTimeout: 10000,
-  greetingTimeout: 10000,
-  socketTimeout: 10000
-});
-
-/* 🔥 VERY IMPORTANT — VERIFY SMTP */
-transporter.verify((err, success) => {
-  if (err) {
-    console.error("SMTP NOT READY ❌", err.message);
-  } else {
-    console.log("SMTP READY ✅ Brevo connected");
-  }
-});
-
-/* ===============================
-   Send Email API
+   SEND EMAIL (BREVO API)
 ================================ */
 app.post("/sendemail", async (req, res) => {
   const { msg, emailList } = req.body;
 
-  if (!msg || !emailList || emailList.length === 0) {
-    return res.status(400).send(false);
-  }
-
   try {
-    for (const email of emailList) {
-      await transporter.sendMail({
-        from: '"BulkMail" <velmurugan20031610@gmail.com>', // VERIFIED sender
-        to: email,
-        subject: "Bulk Mail",
-        text: msg
-      });
+    for (let email of emailList) {
+      await axios.post(
+        "https://api.brevo.com/v3/smtp/email",
+        {
+          sender: {
+            name: "BulkMail",
+            email: "velmurugan20031610@gmail.com" // verified sender
+          },
+          to: [{ email }],
+          subject: "Bulk Mail",
+          textContent: msg
+        },
+        {
+          headers: {
+            "api-key": process.env.BREVO_API_KEY,
+            "Content-Type": "application/json"
+          }
+        }
+      );
     }
 
     await Mail.create({
@@ -82,8 +62,8 @@ app.post("/sendemail", async (req, res) => {
     });
 
     res.send(true);
-  } catch (error) {
-    console.error("MAIL SEND ERROR ❌", error.message);
+  } catch (err) {
+    console.error("MAIL ERROR ❌", err.response?.data || err.message);
 
     await Mail.create({
       message: msg,
@@ -96,7 +76,7 @@ app.post("/sendemail", async (req, res) => {
 });
 
 /* ===============================
-   History API
+   HISTORY
 ================================ */
 app.get("/history", async (req, res) => {
   try {
@@ -108,7 +88,7 @@ app.get("/history", async (req, res) => {
 });
 
 /* ===============================
-   Server
+   SERVER
 ================================ */
 const PORT = process.env.PORT || 10000;
 app.listen(PORT, () =>
