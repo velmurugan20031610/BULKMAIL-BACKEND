@@ -10,7 +10,7 @@ app.use(cors());
 app.use(express.json());
 
 /* ===============================
-   🔗 MongoDB Atlas Connection
+   🔗 MongoDB Atlas
 ================================ */
 mongoose
   .connect(process.env.MONGO_URL)
@@ -18,63 +18,63 @@ mongoose
   .catch(err => console.log("MongoDB Error ❌", err));
 
 /* ===============================
-   📦 Mongoose Schema & Model
+   📦 Schema
 ================================ */
 const mailSchema = new mongoose.Schema({
   message: String,
   emailList: [String],
   status: String,
-  date: {
-    type: Date,
-    default: Date.now
-  }
+  date: { type: Date, default: Date.now }
 });
 
 const Mail = mongoose.model("Mail", mailSchema);
 
-/* ===============================*/
-  const transporter = nodemailer.createTransport({
+/* ===============================
+   📧 Brevo SMTP (CORRECT)
+================================ */
+const transporter = nodemailer.createTransport({
   host: "smtp-relay.brevo.com",
   port: 587,
   secure: false,
   auth: {
-    user: process.env.BREVO_USER,      // login shown in Brevo
-    pass: process.env.BREVO_PASS       // SMTP key shown in Brevo
+    user: process.env.BREVO_USER, // MUST be Brevo login email
+    pass: process.env.BREVO_PASS  // MUST be SMTP KEY (not API key)
   }
 });
 
-
 /* ===============================
-   🚀 Send Bulk Email API
+   🚀 Send Email API
 ================================ */
 app.post("/sendemail", async (req, res) => {
   const { msg, emailList } = req.body;
 
+  if (!msg || !emailList || emailList.length === 0) {
+    return res.send(false);
+  }
+
   try {
     for (let email of emailList) {
       await transporter.sendMail({
-        from: "velmurugan20031610@gmail.com",
+        from: '"BulkMail" <velmurugan20031610@gmail.com>', // MUST be verified in Brevo
         to: email,
         subject: "Bulk Mail",
         text: msg
       });
     }
 
-    // ✅ Save success history
     await Mail.create({
       message: msg,
-      emailList: emailList,
+      emailList,
       status: "Sent"
     });
 
     res.send(true);
   } catch (error) {
-    console.log("Mail Error ❌", error);
+    console.error("Mail Error ❌", error.message);
 
-    // ❌ Save failure history
     await Mail.create({
       message: msg,
-      emailList: emailList,
+      emailList,
       status: "Failed"
     });
 
@@ -83,21 +83,21 @@ app.post("/sendemail", async (req, res) => {
 });
 
 /* ===============================
-   📜 Email History API
+   📜 History API
 ================================ */
 app.get("/history", async (req, res) => {
   try {
     const history = await Mail.find().sort({ date: -1 });
     res.json(history);
-  } catch (err) {
+  } catch {
     res.status(500).json({ error: "Failed to fetch history" });
   }
 });
 
 /* ===============================
-   🟢 Start Server
+   🟢 Server
 ================================ */
-const PORT = process.env.PORT || 5000;
-app.listen(PORT, () => {
-  console.log(`Backend running on port ${PORT} 🚀`);
-});
+const PORT = process.env.PORT || 10000;
+app.listen(PORT, () =>
+  console.log(`Backend running on port ${PORT} 🚀`)
+);
