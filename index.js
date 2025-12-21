@@ -15,7 +15,7 @@ app.use(express.json());
 mongoose
   .connect(process.env.MONGO_URL)
   .then(() => console.log("MongoDB Atlas Connected ✅"))
-  .catch(err => console.log("MongoDB Error ❌", err));
+  .catch(err => console.error("MongoDB Error ❌", err));
 
 /* ===============================
    Schema
@@ -30,24 +30,28 @@ const mailSchema = new mongoose.Schema({
 const Mail = mongoose.model("Mail", mailSchema);
 
 /* ===============================
-   Brevo SMTP
+   Brevo SMTP (RENDER FIXED)
 ================================ */
 const transporter = nodemailer.createTransport({
   host: "smtp-relay.brevo.com",
   port: 587,
   secure: false,
+  requireTLS: true,
   auth: {
-    user: process.env.BREVO_USER, // Brevo login email
-    pass: process.env.BREVO_PASS  // SMTP KEY (NOT API key)
-  }
+    user: process.env.BREVO_USER, // example: 9e8657001@smtp-brevo.com
+    pass: process.env.BREVO_PASS  // SMTP KEY (not API key)
+  },
+  connectionTimeout: 10000,
+  greetingTimeout: 10000,
+  socketTimeout: 10000
 });
 
-/* 🔴 PASTE VERIFY HERE (THIS ANSWERS YOUR QUESTION) */
+/* 🔥 VERY IMPORTANT — VERIFY SMTP */
 transporter.verify((err, success) => {
   if (err) {
-    console.error("SMTP ERROR ❌", err.message);
+    console.error("SMTP NOT READY ❌", err.message);
   } else {
-    console.log("SMTP READY ✅");
+    console.log("SMTP READY ✅ Brevo connected");
   }
 });
 
@@ -58,13 +62,13 @@ app.post("/sendemail", async (req, res) => {
   const { msg, emailList } = req.body;
 
   if (!msg || !emailList || emailList.length === 0) {
-    return res.send(false);
+    return res.status(400).send(false);
   }
 
   try {
     for (const email of emailList) {
       await transporter.sendMail({
-        from: '"BulkMail" <velmurugan20031610@gmail.com>', // verified sender
+        from: '"BulkMail" <velmurugan20031610@gmail.com>', // VERIFIED sender
         to: email,
         subject: "Bulk Mail",
         text: msg
@@ -79,7 +83,7 @@ app.post("/sendemail", async (req, res) => {
 
     res.send(true);
   } catch (error) {
-    console.error("Mail Send Error ❌", error.message);
+    console.error("MAIL SEND ERROR ❌", error.message);
 
     await Mail.create({
       message: msg,
