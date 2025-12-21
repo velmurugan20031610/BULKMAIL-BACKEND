@@ -10,7 +10,7 @@ app.use(cors());
 app.use(express.json());
 
 /* ===============================
-   🔗 MongoDB Atlas
+   MongoDB
 ================================ */
 mongoose
   .connect(process.env.MONGO_URL)
@@ -18,7 +18,7 @@ mongoose
   .catch(err => console.log("MongoDB Error ❌", err));
 
 /* ===============================
-   📦 Schema
+   Schema
 ================================ */
 const mailSchema = new mongoose.Schema({
   message: String,
@@ -30,20 +30,29 @@ const mailSchema = new mongoose.Schema({
 const Mail = mongoose.model("Mail", mailSchema);
 
 /* ===============================
-   📧 Brevo SMTP (CORRECT)
+   Brevo SMTP
 ================================ */
 const transporter = nodemailer.createTransport({
   host: "smtp-relay.brevo.com",
   port: 587,
   secure: false,
   auth: {
-    user: process.env.BREVO_USER, // MUST be Brevo login email
-    pass: process.env.BREVO_PASS  // MUST be SMTP KEY (not API key)
+    user: process.env.BREVO_USER, // Brevo login email
+    pass: process.env.BREVO_PASS  // SMTP KEY (NOT API key)
+  }
+});
+
+/* 🔴 PASTE VERIFY HERE (THIS ANSWERS YOUR QUESTION) */
+transporter.verify((err, success) => {
+  if (err) {
+    console.error("SMTP ERROR ❌", err.message);
+  } else {
+    console.log("SMTP READY ✅");
   }
 });
 
 /* ===============================
-   🚀 Send Email API
+   Send Email API
 ================================ */
 app.post("/sendemail", async (req, res) => {
   const { msg, emailList } = req.body;
@@ -53,9 +62,9 @@ app.post("/sendemail", async (req, res) => {
   }
 
   try {
-    for (let email of emailList) {
+    for (const email of emailList) {
       await transporter.sendMail({
-        from: '"BulkMail" <velmurugan20031610@gmail.com>', // MUST be verified in Brevo
+        from: '"BulkMail" <velmurugan20031610@gmail.com>', // verified sender
         to: email,
         subject: "Bulk Mail",
         text: msg
@@ -70,7 +79,7 @@ app.post("/sendemail", async (req, res) => {
 
     res.send(true);
   } catch (error) {
-    console.error("Mail Error ❌", error.message);
+    console.error("Mail Send Error ❌", error.message);
 
     await Mail.create({
       message: msg,
@@ -83,7 +92,7 @@ app.post("/sendemail", async (req, res) => {
 });
 
 /* ===============================
-   📜 History API
+   History API
 ================================ */
 app.get("/history", async (req, res) => {
   try {
@@ -95,7 +104,7 @@ app.get("/history", async (req, res) => {
 });
 
 /* ===============================
-   🟢 Server
+   Server
 ================================ */
 const PORT = process.env.PORT || 10000;
 app.listen(PORT, () =>
