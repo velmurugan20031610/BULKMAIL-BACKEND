@@ -32,16 +32,17 @@ const mailSchema = new mongoose.Schema({
 
 const Mail = mongoose.model("Mail", mailSchema);
 
-/* ===============================
-   📧 Nodemailer Setup
-================================ */
-const transporter = nodemailer.createTransport({
-  service: "gmail",
+/* ===============================*/
+  const transporter = nodemailer.createTransport({
+  host: "smtp-relay.brevo.com",
+  port: 587,
+  secure: false,
   auth: {
-    user: "velmurugan20031610@gmail.com",   // 🔴 your gmail
-    pass: "yxdwmrfnxlzrrbgr"                 // 🔴 app password
+    user: process.env.BREVO_USER,      // login shown in Brevo
+    pass: process.env.BREVO_PASS       // SMTP key shown in Brevo
   }
 });
+
 
 /* ===============================
    🚀 Send Bulk Email API
